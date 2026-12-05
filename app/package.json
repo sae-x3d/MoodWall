@@ -1,0 +1,45 @@
+{
+  "name": "moodwall",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Application mobile Ionic + Vue + TypeScript",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "vue-tsc --noEmit",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "android:prepare": "npm run build && node scripts/prepare-android.mjs",
+    "test:loading": "node --experimental-vm-modules --test tests/wall-loading.test.mjs",
+    "test:search": "node --experimental-vm-modules --test tests/search.test.mjs",
+    "test:activity": "node --experimental-vm-modules --test tests/activity.test.mjs",
+    "test:broadcast": "node --experimental-vm-modules --test tests/broadcast.test.mjs"
+  },
+  "dependencies": {
+    "@capacitor-firebase/authentication": "^8.7.0",
+    "@capacitor/android": "8.5.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/camera": "^8.2.5",
+    "@capacitor/clipboard": "^8.0.1",
+    "@capacitor/core": "8.5.3",
+    "@capacitor/preferences": "^8.0.1",
+    "@ionic/pwa-elements": "^3.4.0",
+    "@ionic/vue": "9.0.7",
+    "@ionic/vue-router": "9.0.7",
+    "firebase": "^12.19.0",
+    "ionicons": "8.1.0",
+    "vue": "3.5.43",
+    "vue-router": "5.4.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.5.3",
+    "@vitejs/plugin-vue": "6.0.10",
+    "@vue/tsconfig": "^0.9.1",
+    "typescript": "^6.0.3",
+    "vite": "8.3.4",
+    "vue-tsc": "^3.3.13"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

@@ -1,0 +1,266 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function owner() { return signedIn() && resource.data.user_id == request.auth.uid; }
+    function text(value, maximum) { return value is string && value.size() > 0 && value.size() <= maximum; }
+    function dates() { return request.resource.data.created_at == request.time && request.resource.data.updated_at == request.time; }
+    function updated() { return request.resource.data.created_at == resource.data.created_at && request.resource.data.updated_at == request.time; }
+    function parentExists(id) { return id is string && exists(/databases/$(database)/documents/posts/$(id)) && get(/databases/$(database)/documents/posts/$(id)).data.get('supprime', false) == false; }
+    function validAvatar(data) {
+      return !('avatar' in data) || (text(data.avatar, 30000)
+        && data.avatar.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*'));
+    }
+    function authorAvatar() {
+      return request.resource.data.get('avatar', '') ==
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('avatar', '');
+    }
+    function validBio(data) {
+      return !('bio' in data) || (data.bio is string && data.bio.size() <= 160);
+    }
+    function broadcastDay(stamp) { return int((stamp.toMillis() + 10800000) / 86400000); }
+    function containsEveryone(content) {
+      return content.matches('(?is)(.*[^\\p{L}\\p{N}_])?@tout le monde([^\\p{L}\\p{N}_].*)?');
+    }
+    function claimedBroadcast(kind, id, stamp) {
+      let claim = getAfter(/databases/$(database)/documents/broadcastLimits/$(request.auth.uid)).data;
+      return stamp == request.time && claim.used_at == request.time && claim.kind == kind && claim.target_id == id;
+    }
+    function validBroadcast(kind, id) {
+      let data = request.resource.data;
+      let everyone = data.get('mentionEveryone', false);
+      let stamp = data.get('everyoneAt', null);
+      return everyone is bool && (!everyone || containsEveryone(data.content))
+        && ((!everyone && stamp == null) || (everyone && stamp is timestamp
+          && ((resource != null && resource.data.get('mentionEveryone', false)
+              && stamp == resource.data.get('everyoneAt', resource.data.created_at))
+            || claimedBroadcast(kind, id, stamp))));
+    }
+    match /broadcastLimits/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['used_at', 'kind', 'target_id'])
+        && request.resource.data.keys().hasOnly(['used_at', 'kind', 'target_id'])
+        && request.resource.data.used_at == request.time
+        && request.resource.data.kind in ['posts', 'comments'] && text(request.resource.data.target_id, 128)
+        && (resource == null || broadcastDay(resource.data.used_at) < broadcastDay(request.time))
+        && getAfter(/databases/$(database)/documents/$(request.resource.data.kind)/$(request.resource.data.target_id)).data.user_id == uid
+        && getAfter(/databases/$(database)/documents/$(request.resource.data.kind)/$(request.resource.data.target_id)).data.mentionEveryone == true
+        && getAfter(/databases/$(database)/documents/$(request.resource.data.kind)/$(request.resource.data.target_id)).data.everyoneAt == request.time;
+      allow delete: if false;
+    }
+    match /publicProfiles/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['username', 'bio', 'updated_at'])
+        && request.resource.data.keys().hasOnly(['username', 'bio', 'avatar', 'updated_at'])
+        && validAvatar(request.resource.data) && validBio(request.resource.data)
+        && request.resource.data.username == getAfter(/databases/$(database)/documents/users/$(uid)).data.username
+        && request.resource.data.bio == getAfter(/databases/$(database)/documents/users/$(uid)).data.get('bio', '')
+        && request.resource.data.get('avatar', '') == getAfter(/databases/$(database)/documents/users/$(uid)).data.get('avatar', '')
+        && request.resource.data.updated_at == request.time;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['username', 'email', 'created_at', 'updated_at'])
+        && request.resource.data.keys().hasOnly(['username', 'email', 'created_at', 'updated_at', 'avatar', 'bio'])
+        && validAvatar(request.resource.data) && validBio(request.resource.data)
+        && text(request.resource.data.username, 50)
+        && request.resource.data.email == request.auth.token.email && dates();
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username', 'email', 'updated_at', 'avatar', 'bio'])
+        && validAvatar(request.resource.data) && validBio(request.resource.data)
+        && text(request.resource.data.username, 50)
+        && request.resource.data.email == request.auth.token.email && updated();
+      allow delete: if false;
+    }
+    function validPerson(person) {
+      return person is map && person.keys().hasOnly(['user_id', 'name'])
+        && text(person.user_id, 128) && text(person.name, 50)
+        && exists(/databases/$(database)/documents/users/$(person.user_id));
+    }
+    function validMention(items, index) {
+      return index >= items.size() || validPerson(items[index]);
+    }
+    match /posts/{id} {
+      function validSearchTokens() {
+        return !('searchTokens' in request.resource.data)
+          || (request.resource.data.searchTokens is list && request.resource.data.searchTokens.size() <= 4000);
+      }
+      function validNewPostPerson(items, ids, times, indexed, index) {
+        return index >= items.size() || (validPerson(items[index])
+          && (!indexed || (ids[index] == items[index].user_id && times[ids[index]] == request.time)));
+      }
+      function validNewPostMentions() {
+        let data = request.resource.data;
+        let items = data.get('taggedPeople', []);
+        let ids = data.get('taggedUserIds', []);
+        let times = data.get('taggedAt', {});
+        let indexed = 'taggedUserIds' in data || 'taggedAt' in data;
+        return items is list && items.size() <= 5
+          && (!indexed || (ids is list && ids.size() == items.size() && ids.toSet().size() == ids.size()
+            && times is map && times.keys().hasAll(ids) && times.keys().hasOnly(ids)))
+          && validNewPostPerson(items, ids, times, indexed, 0) && validNewPostPerson(items, ids, times, indexed, 1)
+          && validNewPostPerson(items, ids, times, indexed, 2) && validNewPostPerson(items, ids, times, indexed, 3)
+          && validNewPostPerson(items, ids, times, indexed, 4);
+      }
+      function validUpdatedPerson(items, oldItems, index) {
+        return index >= items.size() || oldItems.hasAny([items[index]]) || validPerson(items[index]);
+      }
+      function validUpdatedTaggedPeople() {
+        let items = request.resource.data.get('taggedPeople', []);
+        let oldItems = resource.data.get('taggedPeople', []);
+        return items is list && items.size() <= 5
+          && validUpdatedPerson(items, oldItems, 0) && validUpdatedPerson(items, oldItems, 1)
+          && validUpdatedPerson(items, oldItems, 2) && validUpdatedPerson(items, oldItems, 3)
+          && validUpdatedPerson(items, oldItems, 4);
+      }
+      function validOldRecipient(person, uid, stamp) {
+        return resource != null && (stamp == resource.data.get('taggedAt', {}).get(uid, null)
+          || (stamp == resource.data.created_at && resource.data.get('taggedPeople', []).hasAny([person])));
+      }
+      function validRecipientValue(person, uid, stamp) {
+        return uid == person.user_id && stamp is timestamp
+          && (stamp == request.time || validOldRecipient(person, uid, stamp));
+      }
+      function validRecipient(items, ids, times, index) {
+        return index >= ids.size() || validRecipientValue(items[index], ids[index], times[ids[index]]);
+      }
+      function validTagRecipients() {
+        let data = request.resource.data;
+        let items = data.get('taggedPeople', []);
+        let ids = data.get('taggedUserIds', []);
+        let times = data.get('taggedAt', {});
+        return (!('taggedUserIds' in data) && !('taggedAt' in data))
+          || (ids is list && ids.size() <= 5 && ids.size() == items.size()
+            && ids.toSet().size() == ids.size() && times is map
+            && times.keys().hasAll(ids) && times.keys().hasOnly(ids)
+            && validRecipient(items, ids, times, 0) && validRecipient(items, ids, times, 1)
+            && validRecipient(items, ids, times, 2) && validRecipient(items, ids, times, 3) && validRecipient(items, ids, times, 4));
+      }
+      function validTag(tags, index) {
+        return index >= tags.size() || (tags[index] is string
+          && tags[index].matches('[\\p{L}\\p{N}_]{1,24}'));
+      }
+      function validLabels() {
+        let data = request.resource.data;
+        let tags = data.get('hashtags', []);
+        return (!('mood' in data) || data.mood in ['Joie', 'Calme', 'Fierté', 'Surprise', 'Tristesse', 'Stress', 'Colère'])
+          && tags is list && tags.size() <= 5 && tags.toSet().size() == tags.size()
+          && validTag(tags, 0) && validTag(tags, 1) && validTag(tags, 2)
+          && validTag(tags, 3) && validTag(tags, 4);
+      }
+      function validCover() {
+        let data = request.resource.data;
+        return !('cover' in data) || (data.get('supprime', false) == false
+          && text(data.cover, 120000) && data.cover.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*'));
+      }
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['user_id', 'title', 'content', 'created_at', 'updated_at'])
+        && request.resource.data.keys().hasOnly(['user_id', 'title', 'content', 'created_at', 'updated_at', 'auteur', 'cover', 'mood', 'hashtags', 'avatar', 'taggedPeople', 'taggedUserIds', 'taggedAt', 'searchTokens', 'mentionEveryone', 'everyoneAt'])
+        && validAvatar(request.resource.data) && (!('avatar' in request.resource.data) || authorAvatar())
+        && validBroadcast('posts', id) && validCover() && validLabels() && validNewPostMentions() && validSearchTokens()
+        && (!('auteur' in request.resource.data) || request.resource.data.auteur == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username)
+        && request.resource.data.user_id == request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && text(request.resource.data.title, 255) && text(request.resource.data.content, 100000) && dates();
+      allow update: if owner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'content', 'updated_at', 'supprime', 'cover', 'mood', 'hashtags', 'taggedPeople', 'taggedUserIds', 'taggedAt', 'searchTokens', 'mentionEveryone', 'everyoneAt'])
+        && validBroadcast('posts', id) && validCover() && validLabels()
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['taggedPeople']) || validUpdatedTaggedPeople())
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['taggedPeople', 'taggedUserIds', 'taggedAt']) || validTagRecipients())
+        && validSearchTokens()
+        && resource.data.get('supprime', false) == false
+        && request.resource.data.get('supprime', false) is bool
+        && text(request.resource.data.title, 255) && text(request.resource.data.content, 100000) && updated();
+      allow update: if owner() && resource.data.get('supprime', false) == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['searchTokens', 'taggedUserIds', 'taggedAt'])
+        && validSearchTokens() && validTagRecipients();
+      // Renommage en cascade : seul `auteur` change, et il doit correspondre au
+      // pseudo courant du profil.
+      allow update: if owner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['auteur', 'avatar', 'searchTokens'])
+        && validSearchTokens()
+        && validAvatar(request.resource.data)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['avatar']) || authorAvatar())
+        && request.resource.data.auteur == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username;
+      // La suppression avec dépendances doit passer par un backend en cascade.
+      allow delete: if false;
+    }
+    match /comments/{id} {
+      function validParent() {
+        let data = request.resource.data;
+        return !('parent_id' in data) || (text(data.parent_id, 128) && data.parent_id != id
+          && exists(/databases/$(database)/documents/comments/$(data.parent_id))
+          && get(/databases/$(database)/documents/comments/$(data.parent_id)).data.post_id == data.post_id
+          && get(/databases/$(database)/documents/comments/$(data.parent_id)).data.get('supprime', false) == false);
+      }
+      function validMentions() {
+        let items = request.resource.data.get('mentions', []);
+        return items is list && items.size() <= 5
+          && validMention(items, 0) && validMention(items, 1) && validMention(items, 2)
+          && validMention(items, 3) && validMention(items, 4);
+      }
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['user_id', 'post_id', 'content', 'created_at', 'updated_at'])
+        && request.resource.data.keys().hasOnly(['user_id', 'post_id', 'content', 'created_at', 'updated_at', 'auteur', 'avatar', 'mentions', 'parent_id', 'mentionEveryone', 'everyoneAt'])
+        && validBroadcast('comments', id) && validMentions() && validParent() && validAvatar(request.resource.data) && (!('avatar' in request.resource.data) || authorAvatar())
+        && (!('auteur' in request.resource.data) || request.resource.data.auteur == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username)
+        && request.resource.data.user_id == request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && parentExists(request.resource.data.post_id)
+        && text(request.resource.data.content, 100000) && dates();
+      allow update: if owner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['content', 'updated_at', 'mentions', 'supprime', 'mentionEveryone', 'everyoneAt'])
+        && resource.data.get('supprime', false) == false
+        && request.resource.data.get('supprime', false) is bool
+        && validBroadcast('comments', id) && validMentions()
+        && text(request.resource.data.content, 100000) && updated();
+      // Renommage en cascade : seul `auteur` change, et il doit correspondre au
+      // pseudo courant du profil.
+      allow update: if owner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['auteur', 'avatar'])
+        && validAvatar(request.resource.data)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['avatar']) || authorAvatar())
+        && request.resource.data.auteur == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username;
+      allow delete: if false;
+    }
+    match /commentReactions/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['user_id', 'post_id', 'comment_id', 'comment_author_id', 'created_at'])
+        && request.resource.data.keys().hasOnly(['user_id', 'post_id', 'comment_id', 'comment_author_id', 'auteur', 'created_at'])
+        && request.resource.data.user_id == request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && text(request.resource.data.comment_id, 128)
+        && exists(/databases/$(database)/documents/comments/$(request.resource.data.comment_id))
+        && get(/databases/$(database)/documents/comments/$(request.resource.data.comment_id)).data.get('supprime', false) == false
+        && request.resource.data.comment_author_id == get(/databases/$(database)/documents/comments/$(request.resource.data.comment_id)).data.user_id
+        && request.resource.data.post_id == get(/databases/$(database)/documents/comments/$(request.resource.data.comment_id)).data.post_id
+        && parentExists(request.resource.data.post_id)
+        && (!('auteur' in request.resource.data) || request.resource.data.auteur == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username)
+        && id == request.resource.data.comment_id + '_' + request.auth.uid
+        && request.resource.data.created_at == request.time;
+      allow update: if false;
+      allow delete: if owner();
+    }
+    match /reactions/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['user_id', 'post_id', 'created_at'])
+        && request.resource.data.keys().hasOnly(['user_id', 'post_id', 'created_at', 'auteur'])
+        && request.resource.data.user_id == request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && parentExists(request.resource.data.post_id)
+        && (!('auteur' in request.resource.data) || request.resource.data.auteur == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username)
+        && id == request.resource.data.post_id + '_' + request.auth.uid
+        && request.resource.data.created_at == request.time;
+      allow update: if false;
+      allow delete: if owner();
+    }
+  }
+}

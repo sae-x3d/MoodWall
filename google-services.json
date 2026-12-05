@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "471212530965",
+    "project_id": "s5-appli",
+    "storage_bucket": "s5-appli.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:471212530965:android:72ddd4b46535cd85f49d1c",
+        "android_client_info": {
+          "package_name": "com.moodwall"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "471212530965-73b6q9hnccqht5ui3slrqvsirg3v0i5d.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.moodwall",
+            "certificate_hash": "b7ad71e3f2aa9e86bcd2d5e704638a29d7c64597"
+          }
+        },
+        {
+          "client_id": "471212530965-obc3qt8cgok1adkacld2rqmvgu1g7e3q.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.moodwall",
+            "certificate_hash": "de7448e0a09ef040dc17ff1c20c51e27302d7756"
+          }
+        },
+        {
+          "client_id": "471212530965-gk264nvo7vnmk5f16238nnnsn4qi7hih.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDX9oTTWHTDw8NFJTuAaqLWIno0qqzZtbY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "471212530965-gk264nvo7vnmk5f16238nnnsn4qi7hih.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,107 @@
+/* Le thème clair reprend les couleurs du carnet Moodwall. */
+:root:not([data-theme="dark"]) {
+  --mw-bg: #f3efe9;
+  --mw-surface-muted: #eee7f5;
+  --mw-primary-soft: #e9def8;
+  --mw-shadow: 0 6px 20px rgb(63 40 91 / 7%), 0 1px 3px rgb(63 40 91 / 5%);
+  --mw-unread-bg: #f0e7fc;
+  --mw-page-background: radial-gradient(ellipse at 95% 0%, #e9def4 0, transparent 52%),
+    radial-gradient(ellipse at 0% 65%, #f8e8d7 0, transparent 55%), var(--mw-bg);
+}
+
+:root:not([data-theme="dark"]) .mw-page > ion-content {
+  --background: var(--mw-page-background);
+}
+
+:root:not([data-theme="dark"]) .tabs-page ion-tab-bar {
+  --background: #fffaf5;
+  box-shadow: inset 0 -1px 0 var(--mw-border), 0 3px 12px rgb(63 40 91 / 5%);
+}
+:root:not([data-theme="dark"]) .tabs-page .brand { color: var(--mw-primary-strong); }
+:root:not([data-theme="dark"]) .tabs-page .brand span { color: #bc743b; }
+:root:not([data-theme="dark"]) ion-tab-button.tab-selected { color: #fff; }
+:root:not([data-theme="dark"]) ion-tab-button.tab-selected::part(native) {
+  background: #5a3d92;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 3px 8px rgb(69 40 117 / 18%);
+}
+:root:not([data-theme="dark"]) .mw-page > ion-header ion-toolbar {
+  --background: #fffaf5;
+  box-shadow: inset 0 -1px 0 var(--mw-border);
+}
+
+:root:not([data-theme="dark"]) .placeholder,
+:root:not([data-theme="dark"]) .post,
+:root:not([data-theme="dark"]) .comment-thread,
+:root:not([data-theme="dark"]) .activity-row {
+  box-shadow: var(--mw-shadow);
+}
+:root:not([data-theme="dark"]) .post-row:not(.has-cover) {
+  border-top: 3px solid #ab91cf;
+}
+:root:not([data-theme="dark"]) .post-row:not(.has-cover):not([data-mood]),
+:root:not([data-theme="dark"]) .post-row:not(.has-cover)[data-mood=""] {
+  background: linear-gradient(135deg, #f4edfc, #fffaf4);
+}
+:root:not([data-theme="dark"]) .post .actions {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--mw-border);
+}
+:root:not([data-theme="dark"]) .labels .tag {
+  border: 1px solid #c5b2df;
+  background: #f5effc;
+}
+:root:not([data-theme="dark"]) .is-reply { border-inline-start-color: #c3acdf; }
+
+:root:not([data-theme="dark"]) .home-page .compose-line {
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--mw-border);
+  border-radius: 20px;
+  background: #fffaf5;
+  box-shadow: 0 2px 8px rgb(63 40 91 / 4%);
+}
+:root:not([data-theme="dark"]) .compose-prompt { color: var(--mw-text); }
+:root:not([data-theme="dark"]) .compose-prompt > ion-icon {
+  padding: 8px;
+  border-radius: 12px;
+  background: #f1e1cf;
+  color: #7f4c26;
+}
+:root:not([data-theme="dark"]) ion-fab-button {
+  --background: #5a3d92;
+  --box-shadow: 0 6px 18px rgb(69 40 117 / 30%), inset 0 1px 0 rgb(255 255 255 / 20%);
+  --border-radius: 20px;
+}
+
+:root:not([data-theme="dark"]) section.identity {
+  margin: 4px 0 18px;
+  padding: 18px 14px;
+  border: 1px solid var(--mw-border);
+  border-radius: 24px;
+  background: radial-gradient(ellipse at top right, #e8d9f7, transparent 75%), #fffaf5;
+  box-shadow: var(--mw-shadow);
+}
+:root:not([data-theme="dark"]) .settings-section {
+  margin: 4px 0 16px;
+  padding: 18px 16px;
+  border: 1px solid var(--mw-border);
+  border-radius: 22px;
+  background: var(--mw-surface);
+  box-shadow: var(--mw-shadow);
+}
+:root:not([data-theme="dark"]) .settings-section h2 { color: var(--mw-primary-strong); }
+:root:not([data-theme="dark"]) .activity-row.unread {
+  border-inline-start: 3px solid var(--mw-primary);
+}
+:root:not([data-theme="dark"]) .search-box {
+  box-shadow: var(--mw-shadow);
+}
+:root:not([data-theme="dark"]) .auth-card {
+  padding: 26px 22px;
+  border: 1px solid var(--mw-border);
+  border-radius: 28px;
+  background: #fffcf9;
+  box-shadow: var(--mw-shadow);
+}

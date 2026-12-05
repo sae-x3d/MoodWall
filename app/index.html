@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Moodwall</title>
+    <meta name="viewport" content="viewport-fit=contain, width=device-width, initial-scale=1.0, minimum-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // Le pont Android est disponible avant le lancement de Vue.
+      if (window.androidBridge || window.Capacitor?.isNativePlatform?.()) {
+        document.documentElement.dataset.nativeBoot = 'true';
+      }
+      const bootPath = location.pathname.replace(/\/+$/, '') || '/';
+      document.documentElement.dataset.bootTab = {
+        '/': 'accueil', '/accueil': 'accueil', '/recherche': 'recherche',
+        '/activite': 'activite', '/profil': 'profil',
+      }[bootPath] || '';
+      try {
+        const theme = localStorage.getItem('moodwall:theme') || 'light';
+        document.documentElement.dataset.theme = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+      } catch { document.documentElement.dataset.theme = 'light'; }
+    </script>
+    <style>
+      body { margin: 0; }
+      .boot { --boot-bg: var(--mw-bg, #f3efe9); --boot-surface: var(--mw-surface, #fff); --boot-muted: var(--mw-surface-muted, #eee9f4); --boot-soft: var(--mw-primary-soft, #e8def6); --boot-primary: var(--mw-primary, #5a3d92); --boot-text: var(--mw-text, #211e30); --boot-border: var(--mw-border, #bcb3c7); box-sizing: border-box; min-height: 100vh; min-height: 100dvh; color: var(--boot-text); background: var(--boot-bg); font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      :root[data-theme="dark"] .boot { --boot-bg: var(--mw-bg, #18151f); --boot-surface: var(--mw-surface, #231f2c); --boot-muted: var(--mw-surface-muted, #2f283c); --boot-soft: var(--mw-primary-soft, #3d2d54); --boot-primary: var(--mw-primary, #c5a5fa); --boot-text: var(--mw-text, #f3edf8); --boot-border: var(--mw-border, #3a3345); }
+      :root:not([data-theme="dark"]) .boot { background: radial-gradient(ellipse at 95% 0%, #e9def4 0, transparent 52%), radial-gradient(ellipse at 0% 65%, #f8e8d7 0, transparent 55%), var(--boot-bg); }
+      .boot *, .boot *::after { box-sizing: border-box; }
+      .boot-head { display: flex; align-items: center; height: calc(76px + env(safe-area-inset-top, 0px)); padding: calc(4px + env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) 6px max(14px, env(safe-area-inset-left, 0px)); box-shadow: inset 0 -1px 0 var(--boot-border); }
+      .boot-brand { flex: 0 0 120px; font-size: 1.35rem; line-height: 1; font-weight: 800; letter-spacing: -.06em; white-space: nowrap; }
+      .boot-brand span { color: var(--boot-primary); }
+      .boot-nav { flex: 1; min-width: 0; height: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .boot-tab { display: grid; place-items: center; color: var(--boot-text); opacity: .65; }
+      :root[data-boot-tab="accueil"] .boot-tab[data-tab="accueil"],
+      :root[data-boot-tab="recherche"] .boot-tab[data-tab="recherche"],
+      :root[data-boot-tab="activite"] .boot-tab[data-tab="activite"],
+      :root[data-boot-tab="profil"] .boot-tab[data-tab="profil"] { color: var(--boot-primary); opacity: 1; border-radius: 14px; background: var(--boot-soft); }
+      :root[data-boot-tab=""] .boot-nav { display: none; }
+      .boot-tab svg { width: 22px; height: 22px; fill: currentColor; }
+      .boot-content { max-width: 680px; margin: auto; padding: 10px 12px 32px; }
+      .boot-bone { display: block; border-radius: 6px; background: var(--boot-muted); }
+      .boot-compose { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 3px 12px; }
+      .boot-compose .boot-avatar { width: 30px; height: 30px; }
+      .boot-prompt { width: 46%; height: 12px; }
+      .boot-card { position: relative; overflow: hidden; border-radius: 26px; margin-bottom: 16px; background: var(--boot-surface); }
+      .boot-cover { position: relative; aspect-ratio: 4 / 3; background: linear-gradient(150deg, var(--boot-muted), var(--boot-soft)); }
+      .boot-cover .boot-bone { background: color-mix(in srgb, var(--boot-surface) 70%, transparent); }
+      .boot-mood { position: absolute; top: 14px; left: 16px; width: 64px; height: 25px; border-radius: 20px; }
+      .boot-caption { position: absolute; bottom: 20px; left: 20px; right: 20px; display: grid; gap: 9px; }
+      .boot-date { width: 72px; height: 9px; }
+      .boot-title { width: 90%; height: clamp(22px, 6vw, 32px); }
+      .boot-title.short { width: 58%; }
+      .boot-byline { display: flex; align-items: center; gap: 10px; padding: 16px 18px 12px; }
+      .boot-avatar { flex-shrink: 0; width: 38px; height: 38px; border-radius: 50%; }
+      .boot-author { width: 30%; height: 12px; }
+      .boot-body { display: grid; gap: 9px; padding: 6px 18px 16px; }
+      .boot-line { height: 12px; }
+      .boot-line.short { width: 68%; }
+      .boot-tags { display: flex; gap: 7px; margin-top: 7px; }
+      .boot-tags .boot-bone { width: 55px; height: 26px; border-radius: 10px; }
+      .boot-tags .boot-bone:last-child { width: 73px; }
+      .boot-actions { display: flex; gap: 18px; align-items: center; margin-top: 9px; }
+      .boot-actions .boot-bone { width: 36px; height: 18px; }
+      .boot-actions .boot-save { width: 15px; height: 21px; margin-left: auto; }
+      .boot-note { background: var(--boot-soft); }
+      :root:not([data-theme="dark"]) .boot-head { background: #fffaf5; }
+      :root:not([data-theme="dark"]) .boot-brand { color: #452875; }
+      :root:not([data-theme="dark"]) .boot-brand span { color: #bc743b; }
+      :root:not([data-theme="dark"]) .boot-tab { color: #655f6b; }
+      :root:not([data-theme="dark"])[data-boot-tab="accueil"] .boot-tab[data-tab="accueil"],
+      :root:not([data-theme="dark"])[data-boot-tab="recherche"] .boot-tab[data-tab="recherche"],
+      :root:not([data-theme="dark"])[data-boot-tab="activite"] .boot-tab[data-tab="activite"],
+      :root:not([data-theme="dark"])[data-boot-tab="profil"] .boot-tab[data-tab="profil"] { background: #5a3d92; color: #fff; }
+      :root:not([data-theme="dark"]) .boot-compose { min-height: 56px; margin: 0 0 16px; padding: 6px 12px; border: 1px solid var(--boot-border); border-radius: 20px; background: #fffaf5; }
+      :root:not([data-theme="dark"]) .boot-card { border: 1px solid var(--boot-border); box-shadow: 0 6px 20px rgb(63 40 91 / 7%); }
+      @media (prefers-reduced-motion: no-preference) {
+        .boot-card::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 25%, color-mix(in srgb, var(--boot-surface) 40%, transparent) 50%, transparent 75%); transform: translateX(-100%); animation: boot-shimmer 1.7s ease-in-out infinite; }
+        @keyframes boot-shimmer { to { transform: translateX(100%); } }
+      }
+      .boot-logo { display: none; }
+      :root[data-native-boot="true"] { background: #392269; }
+      :root[data-native-boot="true"] .boot { display: grid; place-items: center; background: #392269; }
+      :root[data-native-boot="true"] .boot-head,
+      :root[data-native-boot="true"] .boot-content { display: none; }
+      :root[data-native-boot="true"] .boot-logo { display: block; }
+      .boot-logo img { display: block; width: 144px; height: 144px; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="boot" role="status" aria-label="Chargement de Moodwall">
+        <div class="boot-logo" aria-hidden="true"><img src="/favicon.svg" width="144" height="144" alt="" /></div>
+        <header class="boot-head" aria-hidden="true">
+          <span class="boot-brand">Moodwall<span>•</span></span>
+          <div class="boot-nav"><span class="boot-tab" data-tab="accueil"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><path d="M80 212v236a16 16 0 0 0 16 16h96V328a24 24 0 0 1 24-24h80a24 24 0 0 1 24 24v136h96a16 16 0 0 0 16-16V212" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32px"/><path d="M480 256 266.89 52c-5-5.28-16.69-5.34-21.78 0L32 256M400 179V64h-48v69" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32px"/></svg></span><span class="boot-tab" data-tab="recherche"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><path d="M221.09 64a157.09 157.09 0 1 0 157.09 157.09A157.1 157.1 0 0 0 221.09 64Z" fill="none" stroke="currentColor" stroke-miterlimit="10" stroke-width="32px"/><path d="M338.29 338.29 448 448" fill="none" stroke="currentColor" stroke-linecap="round" stroke-miterlimit="10" stroke-width="32px"/></svg></span><span class="boot-tab" data-tab="activite"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><path d="M427.68 351.43C402 320 383.87 304 383.87 217.35 383.87 138 343.35 109.73 310 96c-4.43-1.82-8.6-6-9.95-10.55C294.2 65.54 277.8 48 256 48s-38.21 17.55-44 37.47c-1.35 4.6-5.52 8.71-9.95 10.53-33.39 13.75-73.87 41.92-73.87 121.35C128.13 304 110 320 84.32 351.43 73.68 364.45 83 384 101.61 384h308.88c18.51 0 27.77-19.61 17.19-32.57M320 384v16a64 64 0 0 1-128 0v-16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32px"/></svg></span><span class="boot-tab" data-tab="profil"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><path d="M258.9 48C141.92 46.42 46.42 141.92 48 258.9c1.56 112.19 92.91 203.54 205.1 205.1 117 1.6 212.48-93.9 210.88-210.88C462.44 140.91 371.09 49.56 258.9 48m126.42 327.25a4 4 0 0 1-6.14-.32 124.3 124.3 0 0 0-32.35-29.59C321.37 329 289.11 320 256 320s-65.37 9-90.83 25.34a124.2 124.2 0 0 0-32.35 29.58 4 4 0 0 1-6.14.32A175.32 175.32 0 0 1 80 259c-1.63-97.31 78.22-178.76 175.57-179S432 158.81 432 256a175.32 175.32 0 0 1-46.68 119.25"/><path d="M256 144c-19.72 0-37.55 7.39-50.22 20.82s-19 32-17.57 51.93C191.11 256 221.52 288 256 288s64.83-32 67.79-71.24c1.48-19.74-4.8-38.14-17.68-51.82C293.39 151.44 275.59 144 256 144"/></svg></span></div>
+        </header>
+        <main class="boot-content" aria-hidden="true">
+          <div class="boot-compose"><i class="boot-bone boot-avatar"></i><i class="boot-bone boot-prompt"></i></div>
+          <div class="boot-card">
+            <div class="boot-cover">
+              <i class="boot-bone boot-mood"></i>
+              <div class="boot-caption"><i class="boot-bone boot-date"></i><i class="boot-bone boot-title"></i><i class="boot-bone boot-title short"></i></div>
+            </div>
+            <div class="boot-byline"><i class="boot-bone boot-avatar"></i><i class="boot-bone boot-author"></i></div>
+            <div class="boot-body">
+              <i class="boot-bone boot-line"></i><i class="boot-bone boot-line"></i><i class="boot-bone boot-line short"></i>
+              <div class="boot-tags"><i class="boot-bone"></i><i class="boot-bone"></i></div>
+              <div class="boot-actions"><i class="boot-bone"></i><i class="boot-bone"></i><i class="boot-bone boot-save"></i></div>
+            </div>
+          </div>
+          <div class="boot-card boot-note">
+            <div class="boot-byline"><i class="boot-bone boot-avatar"></i><i class="boot-bone boot-author"></i></div>
+            <div class="boot-body"><i class="boot-bone boot-line"></i><i class="boot-bone boot-line"></i><i class="boot-bone boot-line short"></i></div>
+          </div>
+        </main>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

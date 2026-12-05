@@ -1,0 +1,181 @@
+/* Moodwall — palette et composants partagés, avec thème choisi sur l’appareil. */
+:root {
+  color-scheme: light;
+
+  /* Palette Moodwall */
+  --mw-bg: #f6f4f0;
+  --mw-surface: #ffffff;
+  --mw-surface-muted: #eee9f4;
+  --mw-border: #bcb3c7;
+  --mw-border-strong: #9685ad;
+  --mw-card-border: 1px solid var(--mw-border);
+  --mw-text: #211e30;
+  --mw-text-muted: #655f6b;
+  --mw-primary: #5a3d92;
+  --mw-primary-strong: #452875;
+  --mw-primary-soft: #e8def6;
+  --mw-accent: #8a59d7;
+  --mw-danger: #962839;
+  --mw-success: #2f6b4f;
+  --mw-cover-1: #c9affa;
+  --mw-cover-2: #9375c7;
+  --mw-cover-3: #f6c98e;
+  --mw-radius: 26px;
+  --mw-radius-sm: 12px;
+  --mw-shadow: 0 3px 16px rgb(32 20 55 / 4%);
+  --mw-unread-bg: #f3edf9;
+  --mw-heart-soft: #f9e5ea;
+  --mw-max-width: 680px;
+
+  /* Nuances utilisées par les champs, compteurs et contrôles Ionic. */
+  --ion-color-step-50: color-mix(in srgb, var(--mw-bg) 95%, var(--mw-text));
+  --ion-color-step-100: color-mix(in srgb, var(--mw-bg) 90%, var(--mw-text));
+  --ion-color-step-150: color-mix(in srgb, var(--mw-bg) 85%, var(--mw-text));
+  --ion-color-step-200: color-mix(in srgb, var(--mw-bg) 80%, var(--mw-text));
+  --ion-color-step-250: color-mix(in srgb, var(--mw-bg) 75%, var(--mw-text));
+  --ion-color-step-300: color-mix(in srgb, var(--mw-bg) 70%, var(--mw-text));
+  --ion-color-step-350: color-mix(in srgb, var(--mw-bg) 65%, var(--mw-text));
+  --ion-color-step-400: color-mix(in srgb, var(--mw-bg) 60%, var(--mw-text));
+  --ion-color-step-450: color-mix(in srgb, var(--mw-bg) 55%, var(--mw-text));
+  --ion-color-step-500: color-mix(in srgb, var(--mw-bg) 50%, var(--mw-text));
+  --ion-color-step-550: color-mix(in srgb, var(--mw-bg) 45%, var(--mw-text));
+  --ion-color-step-600: color-mix(in srgb, var(--mw-bg) 40%, var(--mw-text));
+  --ion-color-step-650: color-mix(in srgb, var(--mw-bg) 35%, var(--mw-text));
+  --ion-color-step-700: color-mix(in srgb, var(--mw-bg) 30%, var(--mw-text));
+  --ion-color-step-750: color-mix(in srgb, var(--mw-bg) 25%, var(--mw-text));
+  --ion-color-step-800: color-mix(in srgb, var(--mw-bg) 20%, var(--mw-text));
+  --ion-color-step-850: color-mix(in srgb, var(--mw-bg) 15%, var(--mw-text));
+  --ion-color-step-900: color-mix(in srgb, var(--mw-bg) 10%, var(--mw-text));
+  --ion-color-step-950: color-mix(in srgb, var(--mw-bg) 5%, var(--mw-text));
+
+  /* Variables Ionic */
+  --ion-font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ion-background-color: var(--mw-bg);
+  --ion-text-color: var(--mw-text);
+  --ion-color-primary: var(--mw-primary);
+  --ion-color-primary-rgb: 90, 61, 146;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #4e3580;
+  --ion-color-primary-tint: #6b50a0;
+  --ion-color-danger: #a32232;
+  --ion-color-danger-rgb: 163, 34, 50;
+  --ion-color-danger-contrast: #ffffff;
+  --ion-color-danger-contrast-rgb: 255, 255, 255;
+  --ion-color-danger-shade: #8f1e2c;
+  --ion-color-danger-tint: #ac3847;
+  --ion-color-secondary: var(--mw-accent);
+  --ion-color-secondary-rgb: 138, 89, 215;
+  --ion-color-secondary-contrast: #ffffff;
+  --ion-color-secondary-contrast-rgb: 255, 255, 255;
+  --ion-color-secondary-shade: #7a4ec2;
+  --ion-color-secondary-tint: #9669db;
+  --ion-color-medium: var(--mw-text-muted);
+  --ion-color-medium-rgb: 101, 95, 107;
+  --ion-color-medium-contrast: #ffffff;
+  --ion-color-medium-contrast-rgb: 255, 255, 255;
+  --ion-color-medium-shade: #59535e;
+  --ion-color-medium-tint: #746e79;
+  --ion-color-success: var(--mw-success);
+  --ion-color-success-rgb: 47, 107, 79;
+  --ion-color-success-contrast: #ffffff;
+  --ion-color-success-contrast-rgb: 255, 255, 255;
+  --ion-color-success-shade: #295e45;
+  --ion-color-success-tint: #447a5f;
+  --ion-toolbar-background: var(--mw-bg);
+  --ion-toolbar-color: var(--mw-text);
+  --ion-item-background: var(--mw-surface);
+  --ion-card-background: var(--mw-surface);
+  --ion-tab-bar-background: var(--mw-surface);
+  --ion-tab-bar-color: var(--mw-text-muted);
+  --ion-tab-bar-color-selected: var(--mw-primary);
+  --ion-tab-bar-border-color: var(--mw-border);
+}
+
+/* Les alertes Ionic vivent hors des composants : leur style reste global. */
+ion-alert .mw-alert-primary { color: var(--mw-primary); font-weight: 700; }
+ion-alert .mw-alert-danger {
+  color: var(--mw-danger);
+  font-weight: 700;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --mw-bg: #18151f;
+  --mw-surface: #231f2c;
+  --mw-surface-muted: #2f283c;
+  --mw-border: #3a3345;
+  --mw-border-strong: #716084;
+  --mw-card-border: 0;
+  --mw-text: #f3edf8;
+  --mw-text-muted: #bdb3c8;
+  --mw-primary: #c5a5fa;
+  --mw-primary-strong: #e1cbff;
+  --mw-primary-soft: #3d2d54;
+  --mw-accent: #c5a5fa;
+  --mw-danger: #ff9eac;
+  --mw-success: #93d6b0;
+  --mw-shadow: 0 3px 16px rgb(0 0 0 / 10%);
+  --mw-unread-bg: #30243f;
+  --mw-heart-soft: #452535;
+  --ion-color-primary: #c5a5fa;
+  --ion-color-primary-rgb: 197, 165, 250;
+  --ion-color-primary-contrast: #251634;
+  --ion-color-primary-contrast-rgb: 37, 22, 52;
+  --ion-color-primary-shade: #ad91dc;
+  --ion-color-primary-tint: #cbb0fb;
+  --ion-color-medium: #bdb3c8;
+  --ion-color-medium-rgb: 189, 179, 200;
+  --ion-color-medium-contrast: #18151f;
+  --ion-color-medium-contrast-rgb: 24, 21, 31;
+  --ion-color-medium-shade: #a69eb0;
+  --ion-color-medium-tint: #c4bbce;
+  --ion-color-danger: #ff9eac;
+  --ion-color-danger-rgb: 255, 158, 172;
+  --ion-color-danger-contrast: #421923;
+  --ion-color-danger-contrast-rgb: 66, 25, 35;
+  --ion-color-danger-shade: #e08b97;
+  --ion-color-danger-tint: #ffa8b4;
+  --ion-color-success: #93d6b0;
+  --ion-color-success-rgb: 147, 214, 176;
+  --ion-color-success-contrast: #183324;
+  --ion-color-success-contrast-rgb: 24, 51, 36;
+  --ion-color-success-shade: #81bc9b;
+  --ion-color-success-tint: #9edab8;
+}
+
+body { font-size: 16px; }
+h1, h2 { font-weight: 700; }
+ion-card-content { color: var(--mw-text); }
+* { box-sizing: border-box; }
+ion-button {
+  min-height: 44px;
+  --border-radius: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+ion-input, ion-textarea {
+  --border-radius: var(--mw-radius-sm);
+  --background: var(--mw-surface);
+  --highlight-color-focused: var(--mw-primary);
+}
+ion-note { color: var(--mw-text-muted); }
+ion-segment-button { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.eyebrow { margin: 0; font-size: 0.65rem; font-weight: 750; letter-spacing: 0.14em; color: var(--mw-primary); line-height: 1.6; }
+.page-intro { padding: 20px 2px 28px; }
+.page-intro h1 { margin: 10px 0; font-size: clamp(1.6rem, 5.5vw, 1.95rem); letter-spacing: -0.045em; font-weight: 750; line-height: 1.2; }
+.page-intro > p:last-child { margin: 0; color: var(--mw-text-muted); line-height: 1.65; }
+.count-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 9px; background: var(--mw-primary-soft); color: var(--mw-primary-strong); font-size: 0.75rem; font-weight: 700; }
+.inline-error { color: var(--mw-danger); font-size: 0.9rem; line-height: 1.5; }
+a:focus-visible, button:focus-visible, ion-button:focus-visible, ion-tab-button:focus-visible { outline: 3px solid var(--mw-primary); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+html {
+  --ion-safe-area-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --ion-safe-area-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --ion-safe-area-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --ion-safe-area-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+}
