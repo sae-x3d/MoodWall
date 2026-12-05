@@ -24,13 +24,13 @@
 </template>
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRouter } from 'vue-router';
 import { IonButton, IonInput, IonInputPasswordToggle, IonSpinner, onIonViewWillLeave } from '@ionic/vue';
 import { enregistrerMotDePasse, utilisateurConnecte } from '../services/auth';
 import { useAction } from '../composables/useAction';
 import { useFeedback } from '../composables/useFeedback';
 import WallLayout from '../components/WallLayout.vue';
-const router = useRouter(), route = useRoute();
+const router = useRouter();
 const { run, busy, error: passwordError } = useAction();
 const passwordBusy = busy;
 const { toast } = useFeedback();
@@ -42,13 +42,14 @@ onIonViewWillLeave(clearPasswords);
 async function savePassword() {
   if (busy.value) return;
   const wasLinked = hasPassword.value, uid = utilisateurConnecte.value?.uid;
-  await run(async () => {
+  const saved = await run(async () => {
     await enregistrerMotDePasse(oldPassword.value, newPassword.value, passwordConfirmation.value);
-    if (uid !== utilisateurConnecte.value?.uid) return;
-    clearPasswords();
-    await toast(wasLinked ? 'Mot de passe modifié.' : 'Mot de passe ajouté. Tu peux aussi te connecter par e-mail.', 'success');
-    if (route.path === '/parametres/mot-de-passe') await router.replace('/parametres');
+    if (uid !== utilisateurConnecte.value?.uid) throw new Error('Le compte a changé. Reconnecte-toi.');
   });
+  if (!saved) return;
+  clearPasswords();
+  await toast(wasLinked ? 'Mot de passe modifié.' : 'Mot de passe ajouté. Tu peux aussi te connecter par e-mail.', 'success');
+  await router.replace('/parametres');
 }
 </script>
 <style scoped>

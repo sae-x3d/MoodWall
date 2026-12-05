@@ -22,7 +22,7 @@
 </template>
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRouter } from 'vue-router';
 import { IonButton, IonInput, IonTextarea, onIonViewWillEnter } from '@ionic/vue';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
@@ -36,7 +36,7 @@ import { useMemberName } from '../composables/useMemberName';
 import WallLayout from '../components/WallLayout.vue';
 import WallSkeleton from '../components/WallSkeleton.vue';
 import MemberAvatar from '../components/MemberAvatar.vue';
-const router = useRouter(), route = useRoute();
+const router = useRouter();
 const { run, busy: profileBusy, error } = useAction();
 const { toast } = useFeedback(), local = useLocalAccount();
 const { name } = useMemberName();
@@ -65,16 +65,18 @@ async function load() {
   });
 }
 onIonViewWillEnter(load);
-function save() {
+async function save() {
   if (busy.value || !ready.value) return;
-  void run(async () => {
-    const user = utilisateurConnecte.value, value = draft.value.trim(); if (!user || !value) return;
+  const user = utilisateurConnecte.value, value = draft.value.trim();
+  if (!user || !value) return;
+  const saved = await run(async () => {
     await enregistrerProfil(user.uid, value, avatarDraft.value, bio.value.trim());
-    if (user.uid !== utilisateurConnecte.value?.uid) return;
-    name.value = value; draft.value = value; local.bio.value = '';
-    await toast('Profil enregistré.', 'success');
-    if (route.path === '/parametres/profil') await router.replace('/parametres');
+    if (user.uid !== utilisateurConnecte.value?.uid) throw new Error('Le compte a changé. Reconnecte-toi.');
   });
+  if (!saved) return;
+  name.value = value; draft.value = value; local.bio.value = '';
+  await toast('Profil enregistré.', 'success');
+  await router.replace('/parametres');
 }
 </script>
 <style scoped>
