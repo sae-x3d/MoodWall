@@ -1,7 +1,10 @@
 <template>
   <WallLayout :refresh="refresh" compose hide-header>
     <section class="identity" aria-labelledby="profile-name">
-      <MemberAvatar :src="avatar" :name="name" />
+      <button v-if="avatar" type="button" class="profile-avatar-button" aria-label="Afficher la photo de profil" @click="openAvatar(avatar)">
+        <MemberAvatar :src="avatar" :name="name" />
+      </button>
+      <MemberAvatar v-else :name="name" />
       <div class="identity-body">
         <h1 id="profile-name">{{ name || 'Mon profil' }}</h1>
         <p v-if="loaded && !loadError" class="profile-stats">
@@ -41,6 +44,7 @@ import WallState from '../components/WallState.vue';
 import WallSkeleton from '../components/WallSkeleton.vue';
 import PostCard from '../components/PostCard.vue';
 import MemberAvatar from '../components/MemberAvatar.vue';
+import { openAvatar } from '../composables/useImageViewer';
 import { useWall } from '../composables/useWall';
 import { useMemberName } from '../composables/useMemberName';
 import { useLocalAccount } from '../composables/useLocalAccount';
@@ -74,6 +78,7 @@ function changeSection(event: CustomEvent) {
   padding: 8px 0 16px;
 }
 .identity-body h1 { margin: 0; font-size: 1.25rem; overflow-wrap: anywhere; }
+.profile-avatar-button { display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: zoom-in; }
 .profile-stats, .local-note { color: var(--mw-text-muted); font-size: .85rem; line-height: 1.5; }
 .profile-stats { margin: 3px 0 0; }
 .bio { grid-column: 1 / -1; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

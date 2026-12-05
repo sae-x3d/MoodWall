@@ -15,7 +15,7 @@
     <WallState v-else-if="!feed.length && !hasMore" :icon="albumsOutline" :title="timeline.length ? 'Tes publications sont masquées' : 'Une histoire commence ici'"
       :message="timeline.length ? 'Retrouve-les dans les paramètres pour les réafficher.' : 'Partage la première publication de Moodwall.'"><ion-button v-if="timeline.length" router-link="/parametres">Publications masquées</ion-button><ion-button v-else router-link="/publier">Écrire une publication</ion-button></WallState>
     <template v-else><PostCard v-for="post in feed" :key="post.id" :post="post"
-      :hearts="reactionsDuPost(post.id)" :count="nbCommentaires(post.id)" /></template>
+      :hearts="reactionsDuPost(post.id)" :count="nbCommentaires(post.id)" long-press-actions /></template>
     <p v-if="loaded && loadMoreError" class="inline-error" role="alert">{{ loadMoreError }}</p>
     <ion-button v-if="loaded && hasMore" expand="block" fill="clear" :disabled="loadingMore || refreshing || isOffline" @click="loadMore">
       {{ loadingMore ? 'Chargement…' : loadMoreError ? 'Réessayer de charger' : 'Voir plus de moments' }}
@@ -35,12 +35,12 @@ import WallSkeleton from '../components/WallSkeleton.vue';
 import MemberAvatar from '../components/MemberAvatar.vue';
 import PostCard from '../components/PostCard.vue';
 import { computed } from 'vue';
-import { useLocalAccount } from '../composables/useLocalAccount';
+import { useHiddenPosts } from '../composables/useHiddenPosts';
 import { useWall } from '../composables/useWall';
 import { useMemberName } from '../composables/useMemberName';
 const { name, avatar } = useMemberName();
 const { isOffline, timeline, hasMore, loadingMore, loadMoreError, loadMore, loaded, loadError, retry, refreshing, refresh, reactionsDuPost, nbCommentaires } = useWall();
-const { hiddenIds } = useLocalAccount();
+const { hiddenIds } = useHiddenPosts();
 const feed = computed(() => timeline.value.filter(post => !hiddenIds.value.has(post.id)));
 async function loadNext(event: InfiniteScrollCustomEvent) {
   try { await loadMore(); } finally { await event.target.complete(); }

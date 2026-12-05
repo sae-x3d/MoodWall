@@ -1,12 +1,16 @@
 <template>
-  <p v-if="offline" class="offline-notice" role="status"><ion-icon :icon="cloudOfflineOutline" aria-hidden="true" /><span>Hors ligne · contenu déjà chargé</span></p>
+  <p v-if="offline" class="offline-notice" role="status">
+    <ion-icon :icon="cloudOfflineOutline" aria-hidden="true" />
+    <span>Hors connexion — les publications en cache restent disponibles. La synchronisation reprendra au retour du réseau; les actions nécessitant Internet devront être réessayées.</span>
+  </p>
 </template>
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
+import { onMounted, onUnmounted } from 'vue';
 import { IonIcon } from '@ionic/vue';
 import { cloudOfflineOutline } from 'ionicons/icons';
-const offline = ref(!navigator.onLine);
-function update() { offline.value = !navigator.onLine; }
+import { useConnectivity } from '../composables/useConnectivity';
+const { offline, setOffline } = useConnectivity();
+function update() { setOffline(!navigator.onLine); }
 onMounted(() => { update(); window.addEventListener('online', update); window.addEventListener('offline', update); });
 onUnmounted(() => { window.removeEventListener('online', update); window.removeEventListener('offline', update); });
 </script>

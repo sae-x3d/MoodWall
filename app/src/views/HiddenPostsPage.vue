@@ -2,10 +2,10 @@
   <WallLayout title="Publications masquées" back="/parametres">
     <section class="settings-section hidden-posts-section" aria-labelledby="hidden-posts-heading">
       <h2 id="hidden-posts-heading">Publications masquées <span v-if="hiddenPosts.length">({{ hiddenPosts.length }})</span></h2>
-      <p class="hidden-help">{{ hiddenPosts.length ? 'Touche une carte pour la réafficher dans le fil.' : 'Aucune publication masquée.' }}</p>
-      <p v-if="!persistent" class="inline-error" role="status">Le stockage local est indisponible. Les changements restent limités à cette session.</p>
+      <p class="hidden-help">{{ error ? 'Impossible de charger les publications masquées.' : !ready ? 'Chargement des publications masquées…' : hiddenPosts.length ? 'Touche une carte pour la réafficher dans le fil.' : 'Aucune publication masquée.' }}</p>
+      <p v-if="error" class="inline-error" role="alert">{{ error }}</p>
       <div v-if="hiddenPosts.length" class="hidden-grid">
-        <button v-for="post in hiddenPosts" :key="post.id" type="button" class="hidden-post" :disabled="pending" :aria-label="'Réafficher ' + post.title" @click="restoreHidden(post.id)">
+        <button v-for="post in hiddenPosts" :key="post.id" type="button" class="hidden-post" :disabled="pending || !ready" :aria-label="'Réafficher ' + post.title" @click="restoreHidden(post.id)">
           <img v-if="post.cover" :src="post.cover" alt="" loading="lazy" />
           <span v-else class="hidden-no-cover" aria-hidden="true"><ion-icon :icon="documentTextOutline" /></span>
           <b>{{ post.title }}</b>
@@ -18,9 +18,9 @@
 import { IonIcon } from '@ionic/vue';
 import { documentTextOutline } from 'ionicons/icons';
 import WallLayout from '../components/WallLayout.vue';
-import { useLocalAccount } from '../composables/useLocalAccount';
+import { useHiddenPosts } from '../composables/useHiddenPosts';
 import { useHiddenPostActions } from '../composables/useHiddenPostActions';
-const { hiddenPosts, persistent } = useLocalAccount();
+const { hiddenPosts, ready, error } = useHiddenPosts();
 const { restoreHidden, pending } = useHiddenPostActions();
 </script>
 <style scoped>

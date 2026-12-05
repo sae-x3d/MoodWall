@@ -11,10 +11,11 @@ function fakeModule(values) {
     for (const [name, value] of Object.entries(values)) this.setExport(name, value);
   });
 }
-async function wallFixture({ cachedHead = false, holdServerHead = false, failPage = false } = {}) {
+async function wallFixture({ cachedHead = false, holdServerHead = false, failPage = false, failRefresh = false } = {}) {
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { onLine: true } });
   const events = {};
   globalThis.window = { addEventListener(name, callback) { events[name] = callback; }, removeEventListener() {} };
+  const connection = ref(!navigator.onLine);
   const user = ref({ uid: 'alice' });
   const rows = Array.from({ length: 45 }, (_, i) => ({
     id: 'p' + (i + 1), user_id: 'friend', auteur: 'Ami', title: 'Récit',
@@ -68,6 +69,9 @@ async function wallFixture({ cachedHead = false, holdServerHead = false, failPag
     getDocsFromServer: async q => {
       pageRequests.push(q);
       await Promise.resolve();
+      if (failRefresh && q.constraints.some(clause => clause.type === 'limit') && !q.constraints.some(clause => clause.type === 'after')) {
+        throw Object.assign(new Error('Serveur indisponible'), { code: 'unavailable' });
+      }
       if (failPage && !pageFailed && q.constraints.some(clause => clause.type === 'after')) {
         pageFailed = true;
         throw new Error('Serveur indisponible');
@@ -78,6 +82,15 @@ async function wallFixture({ cachedHead = false, holdServerHead = false, failPag
   });
   const modules = {
     vue: fakeModule({ computed, ref, watch, onUnmounted() {} }),
+    './useConnectivity': fakeModule({
+      useConnectivity: () => ({ offline: connection, setOffline: value => { connection.value = value; } }),
+      reportConnectionFailure: error => {
+        const code = error?.code;
+        const unavailable = !navigator.onLine || ['unavailable', 'deadline-exceeded', 'network-request-failed'].includes(code || '');
+        if (unavailable) connection.value = true;
+        return unavailable;
+      },
+    }),
     '../services/auth': fakeModule({ utilisateurConnecte: user, messageErreur: error => error.message }),
     '../services/firebase': fakeModule({ db: {} }),
     '../services/moodwall': fakeModule({
@@ -247,5 +260,16 @@ test('perdre le réseau conserve le contenu, bloque les actualisations inutiles 
   await wall.loadMore(); assert.match(wall.loadMoreError.value, /hors ligne/);
   navigator.onLine = true; events.online();
   assert.equal(wall.isOffline.value, false); assert.equal(wall.loadMoreError.value, '');
+  await wall.refresh();
   assert.deepEqual(wall.timeline.value.map(row => row.id), ids);
+  assert.equal(pageRequests.length, 1);
+});
+
+test('une erreur réseau avec navigator.onLine actif conserve le cache et affiche le statut hors connexion', async () => {
+  const { wall } = await wallFixture({ failRefresh: true });
+  const cachedIds = wall.timeline.value.map(row => row.id);
+  await wall.refresh();
+  assert.equal(wall.isOffline.value, true);
+  assert.equal(wall.loadError.value, '');
+  assert.deepEqual(wall.timeline.value.map(row => row.id), cachedIds);
 });

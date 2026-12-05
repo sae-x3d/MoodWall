@@ -48,6 +48,8 @@ test('arbre : une réponse profonde reste avant la branche suivante, sans perte 
   assert.deepEqual(commentTree(rows).map(row => [row.id, row.depth]), [['root', 0], ['a', 1], ['deep', 2], ['deeper', 3], ['b', 1]]);
   const broken = commentTree([comment('orphan', 'bob', 1, { parent_id: 'missing' }), comment('cycleA', 'bob', 2, { parent_id: 'cycleB' }), comment('cycleB', 'bob', 3, { parent_id: 'cycleA' })]);
   assert.equal(broken.length, 3); assert.equal(new Set(broken.map(row => row.id)).size, 3);
+  const deleted = commentTree([comment('alone', 'bob', 1, { supprime: true }), comment('parent', 'bob', 2, { supprime: true }), comment('reply', 'alice', 3, { parent_id: 'parent' })]);
+  assert.deepEqual(deleted.map(row => [row.id, row.supprime]), [['parent', true], ['reply', undefined]]);
   const deep = Array.from({ length: 10000 }, (_, n) => comment('d' + n, 'bob', n, n ? { parent_id: 'd' + (n - 1) } : {}));
   assert.equal(commentTree(deep).at(-1).depth, 9999);
 });
@@ -82,13 +84,15 @@ test('lecture historique migrée, conservation entre comptes et écriture Androi
   const { read, user, block, release, prefs } = await readFixture({ native: true, initial: { 'moodwall:activity:alice': JSON.stringify({ activityReadAt: 0, readActivities: ['comment:a'], hiddenActivities: ['heart:h'] }) } });
   const a = item([['comment:a', 10]]); assert.equal(read.isActivityUnread(a), false);
   assert.equal(read.isActivityHidden(item([['heart:h', 10]], 'group:heart:p')), true);
-  user.value = { uid: 'bob' }; await settle(); assert.equal(read.isActivityUnread(a), true);
+  user.value = { uid: 'bob' }; await settle(); assert.equal(read.isActivityUnread(a), false);
+  assert.equal(read.isActivityUnread(item([['comment:future', Date.now() + 1000]])), true);
   user.value = { uid: 'alice' }; await settle(); assert.equal(read.isActivityUnread(a), false);
   const next = item([['comment:b', 20]]); block(); read.markActivityRead(next); await settle();
   user.value = null; user.value = { uid: 'bob' }; user.value = { uid: 'alice' };
   assert.equal(read.readStateReady.value, false); release(); await settle();
   assert.equal(read.isActivityUnread(next), false);
-  assert.ok(JSON.parse(prefs.get('moodwall:activity:alice')).readGroups[next.id]);
+  assert.ok(JSON.parse(prefs.get('moodwall:activity:alice')).activityReadAt > next.time);
+  assert.equal(JSON.parse(prefs.get('moodwall:activity:alice')).readGroups[next.id], undefined);
   assert.equal(JSON.parse(prefs.get('moodwall:activity:bob')).readGroups[next.id], undefined);
 });
 

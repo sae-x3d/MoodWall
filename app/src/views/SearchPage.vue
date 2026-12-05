@@ -42,6 +42,7 @@ import WallLayout from '../components/WallLayout.vue';
 import WallSkeleton from '../components/WallSkeleton.vue';
 import PostCard from '../components/PostCard.vue';
 import { useSearchHistory } from '../composables/useSearchHistory';
+import { reportConnectionFailure } from '../composables/useConnectivity';
 import { searchPosts } from '../services/search';
 import { utilisateurConnecte, messageErreur } from '../services/auth';
 import { parseSearch } from '../utils/searchTokens';
@@ -81,6 +82,7 @@ async function request(text: string, append = false) {
     cursor = page.cursor; hasMore.value = page.hasMore; submitted.value = text;
   } catch (e) {
     if (current !== generation) return;
+    reportConnectionFailure(e);
     error.value = (e as { code?: string }).code === 'failed-precondition'
       ? 'La recherche attend l’activation de son index Firebase.' : messageErreur(e);
   } finally { if (current === generation) loading.value = false; }

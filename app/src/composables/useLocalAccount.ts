@@ -1,12 +1,8 @@
 import { computed, ref, watch } from 'vue';
-import { coverThumbnail } from '../utils/cover';
-import type { Entree } from '../types/moodwall';
 import type { Mention } from '../utils/mentions';
 import { utilisateurConnecte } from '../services/auth';
 
-export type HiddenPost = { id: string; title: string; cover: string };
 interface LocalAccount {
-  hiddenPosts: HiddenPost[];
   bookmarks: string[];
   title: string;
   content: string;
@@ -18,7 +14,7 @@ interface LocalAccount {
   activityReadAt: number;
   readActivities: string[];
 }
-const empty = (): LocalAccount => ({ hiddenPosts: [], bookmarks: [], title: '', content: '', cover: '', mood: '', tagInput: '', taggedPeople: [], bio: '', activityReadAt: 0, readActivities: [] });
+const empty = (): LocalAccount => ({ bookmarks: [], title: '', content: '', cover: '', mood: '', tagInput: '', taggedPeople: [], bio: '', activityReadAt: 0, readActivities: [] });
 const data = ref<LocalAccount>(empty());
 const persistent = ref(true);
 let accountKey = '';
@@ -33,8 +29,6 @@ watch(() => utilisateurConnecte.value?.uid, uid => {
       const stored = JSON.parse(localStorage.getItem(`moodwall:account:${uid}`) || 'null');
       if (stored && typeof stored === 'object') {
         next = {
-          hiddenPosts: Array.isArray(stored.hiddenPosts) ? stored.hiddenPosts.filter((post: unknown) => post && typeof post === 'object' && 'id' in post && typeof post.id === 'string')
-            .map((post: HiddenPost) => ({ id: post.id, title: typeof post.title === 'string' ? post.title.slice(0, 255) : 'Publication', cover: typeof post.cover === 'string' && post.cover.startsWith('data:image/jpeg;base64,') && post.cover.length <= 30000 ? post.cover : '' })) : [],
           bookmarks: Array.isArray(stored.bookmarks) ? stored.bookmarks.filter((id: unknown) => typeof id === 'string') : [],
           title: typeof stored.title === 'string' ? stored.title.slice(0, 255) : '',
           content: typeof stored.content === 'string' ? stored.content.slice(0, 5000) : '',
@@ -64,23 +58,13 @@ watch(data, value => {
 }, { deep: true, flush: 'sync' });
 
 export function useLocalAccount() {
-  const hiddenPosts = computed(() => data.value.hiddenPosts);
-  const hiddenIds = computed(() => new Set(hiddenPosts.value.map(post => post.id)));
   const bookmarks = computed(() => data.value.bookmarks);
   function toggleBookmark(id: string) {
     data.value.bookmarks = bookmarks.value.includes(id)
       ? bookmarks.value.filter(value => value !== id) : [...bookmarks.value, id];
   }
   return {
-    bookmarks, toggleBookmark, persistent, hiddenPosts, hiddenIds,
-    hidePost: async (post: Entree) => {
-      const uid = utilisateurConnecte.value?.uid; if (!uid) return false;
-      const thumbnail = await coverThumbnail(post.cover || '');
-      if (uid !== utilisateurConnecte.value?.uid) return false;
-      data.value.hiddenPosts = [{ id: post.id, title: post.title || 'Publication', cover: thumbnail }, ...hiddenPosts.value.filter(row => row.id !== post.id)];
-      return true;
-    },
-    restorePost: (id: string) => { data.value.hiddenPosts = hiddenPosts.value.filter(row => row.id !== id); },
+    bookmarks, toggleBookmark, persistent,
     title: computed({ get: () => data.value.title, set: (value: string) => { data.value.title = value; } }),
     content: computed({ get: () => data.value.content, set: (value: string) => { data.value.content = value; } }),
     mood: computed({ get: () => data.value.mood, set: (value: string) => { data.value.mood = value; } }),

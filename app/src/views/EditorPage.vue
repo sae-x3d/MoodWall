@@ -172,7 +172,7 @@ async function charger() {
     const missing = taggedPeople.value.filter(person => !activeMentions(p.content || '', [person]).length);
     content.value = (p.content || '') + (missing.length ? '\n\n' + missing.map(person => '@' + person.name).join(' ') : '');
     ready.value = true;
-  });
+  }, undefined, false);
 }
 
 onIonViewWillEnter(() => {

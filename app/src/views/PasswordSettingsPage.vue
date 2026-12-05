@@ -28,12 +28,11 @@ import { useRoute, useRouter } from 'vue-router';
 import { IonButton, IonInput, IonInputPasswordToggle, IonSpinner, onIonViewWillLeave } from '@ionic/vue';
 import { enregistrerMotDePasse, utilisateurConnecte } from '../services/auth';
 import { useAction } from '../composables/useAction';
-import { useFeedback } from '../composables/useFeedback';
+import { cancelOperation, completeOperation, startOperation } from '../composables/useOperationStatus';
 import WallLayout from '../components/WallLayout.vue';
 const router = useRouter(), route = useRoute();
 const { run, busy, error: passwordError } = useAction();
 const passwordBusy = busy;
-const { toast } = useFeedback();
 const oldPassword = ref(''), newPassword = ref(''), passwordConfirmation = ref('');
 const hasPassword = computed(() => utilisateurConnecte.value?.providerData.some(provider => provider.providerId === 'password') ?? false);
 function clearPasswords() { oldPassword.value = ''; newPassword.value = ''; passwordConfirmation.value = ''; passwordError.value = ''; }
@@ -42,13 +41,15 @@ onIonViewWillLeave(clearPasswords);
 async function savePassword() {
   if (busy.value) return;
   const wasLinked = hasPassword.value, uid = utilisateurConnecte.value?.uid;
-  await run(async () => {
+  if (!uid) return;
+  startOperation('Mise à jour du mot de passe…');
+  const ok = await run(async () => {
     await enregistrerMotDePasse(oldPassword.value, newPassword.value, passwordConfirmation.value);
-    if (uid !== utilisateurConnecte.value?.uid) return;
-    clearPasswords();
-    await toast(wasLinked ? 'Mot de passe modifié.' : 'Mot de passe ajouté. Tu peux aussi te connecter par e-mail.', 'success');
-    if (route.path === '/parametres/mot-de-passe') await router.replace('/parametres');
   });
+  if (!ok || uid !== utilisateurConnecte.value?.uid) { cancelOperation(); return; }
+  clearPasswords();
+  await completeOperation(wasLinked ? 'Mot de passe modifié.' : 'Mot de passe ajouté.');
+  if (route.path === '/parametres/mot-de-passe') await router.replace('/parametres');
 }
 </script>
 <style scoped>

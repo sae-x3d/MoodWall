@@ -76,6 +76,21 @@ service cloud.firestore {
         && request.resource.data.email == request.auth.token.email && updated();
       allow delete: if false;
     }
+    match /users/{uid}/hiddenPosts/{postId} {
+      function validHiddenPost() {
+        return request.resource.data.keys().hasAll(['post_id', 'title', 'cover', 'created_at'])
+          && request.resource.data.keys().hasOnly(['post_id', 'title', 'cover', 'created_at'])
+          && request.resource.data.post_id == postId
+          && request.resource.data.title is string && request.resource.data.title.size() <= 255
+          && request.resource.data.cover is string && request.resource.data.cover.size() <= 30000
+          && (request.resource.data.cover == ''
+            || request.resource.data.cover.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*'))
+          && request.resource.data.created_at == request.time && parentExists(postId);
+      }
+      allow get, list: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid && validHiddenPost();
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
     function validPerson(person) {
       return person is map && person.keys().hasOnly(['user_id', 'name'])
         && text(person.user_id, 128) && text(person.name, 50)

@@ -2,6 +2,7 @@ import { computed, onUnmounted, ref, watch } from 'vue';
 import { suivre, indexOwnPosts } from '../services/moodwall';
 import type { Entree } from '../types/moodwall';
 import { messageErreur, utilisateurConnecte } from '../services/auth';
+import { reportConnectionFailure, useConnectivity } from './useConnectivity';
 import { collection, doc, getDocsFromServer, onSnapshot, orderBy, query,
   limit, startAfter, where, waitForPendingWrites, type QueryDocumentSnapshot } from 'firebase/firestore';
 import { db } from '../services/firebase';
@@ -13,7 +14,7 @@ const timelineIds = ref(new Set<string>());
 const comments = ref<Entree[]>([]), hearts = ref<Entree[]>([]);
 const commentHeartSources = ref(new Map<string, Entree[]>());
 const watchedCommentHearts = new Set<string>();
-const isOffline = ref(!navigator.onLine);
+const { offline: isOffline, setOffline } = useConnectivity();
 const loaded = ref(false), loadError = ref(''), refreshing = ref(false);
 const loadingMore = ref(false), hasMore = ref(true), loadMoreError = ref('');
 let cursor: QueryDocumentSnapshot | undefined;
@@ -50,7 +51,8 @@ function arreter() {
   refreshing.value = false; loadingMore.value = false; loadMoreError.value = '';
 }
 function fail(error: unknown) {
-  loadError.value = !navigator.onLine && posts.value.size ? '' : navigator.onLine ? messageErreur(error) : HORS_LIGNE;
+  const networkUnavailable = reportConnectionFailure(error);
+  loadError.value = posts.value.size ? '' : networkUnavailable ? HORS_LIGNE : messageErreur(error);
 }
 function watchPost(id: string) {
   if (!id || !utilisateurConnecte.value || watchedPosts.has(id)) return;
@@ -252,8 +254,12 @@ watch(() => utilisateurConnecte.value?.uid, uid => {
   if (uid && consommateurs) demarrer();
 }, { flush: 'sync' });
 
-function offline() { isOffline.value = true; loadError.value = posts.value.size ? '' : HORS_LIGNE; }
-function online() { isOffline.value = false; loadMoreError.value = ''; if (streamFailed || !stops.length) demarrer(true); else loadError.value = ''; }
+function offline() { setOffline(true); loadError.value = posts.value.size ? '' : HORS_LIGNE; }
+function online() {
+  setOffline(false); loadMoreError.value = '';
+  if (streamFailed || !stops.length) demarrer(true);
+  else { loadError.value = ''; void refresh(); }
+}
 const feed = computed(() => [...posts.value.values()].filter(row => !row.supprime)
   .sort((a, b) => (b.created_at?.toMillis() || 0) - (a.created_at?.toMillis() || 0) || b.id.localeCompare(a.id)));
 const timeline = computed(() => feed.value.filter(row => timelineIds.value.has(row.id)));
@@ -275,7 +281,6 @@ const commentHeartsByComment = computed(() => indexByPost(commentHearts.value, '
 const EMPTY: Entree[] = [];
 type Options = { postId?: () => string; authorId?: () => string; extraIds?: () => string[] };
 export function useWall(options: Options = {}) {
-  isOffline.value = !navigator.onLine;
   consommateurs++;
   demarrer();
   watch(() => [version.value, utilisateurConnecte.value?.uid, options.postId?.(), options.authorId?.(), options.extraIds?.()] as const,

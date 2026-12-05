@@ -2,9 +2,11 @@ import type { Entree } from '../types/moodwall';
 
 export type ThreadComment = Entree & { depth: number; parentName?: string };
 export function commentTree(comments: Entree[]): ThreadComment[] {
-  const byId = new Map(comments.map(comment => [comment.id, comment]));
+  const parentsWithReplies = new Set(comments.flatMap(comment => comment.parent_id ? [comment.parent_id] : []));
+  const visibleComments = comments.filter(comment => !comment.supprime || parentsWithReplies.has(comment.id));
+  const byId = new Map(visibleComments.map(comment => [comment.id, comment]));
   const children = new Map<string, Entree[]>();
-  for (const comment of comments) {
+  for (const comment of visibleComments) {
     const parent = comment.parent_id && comment.parent_id !== comment.id && byId.has(comment.parent_id) ? comment.parent_id : '';
     const siblings = children.get(parent) || [];
     siblings.push(comment); children.set(parent, siblings);
@@ -25,7 +27,7 @@ export function commentTree(comments: Entree[]): ThreadComment[] {
   }
   visit(children.get('') || []);
   // Garder accessibles les anciens commentaires orphelins ou mal formés.
-  visit(comments.filter(comment => !visited.has(comment.id)));
+  visit(visibleComments.filter(comment => !visited.has(comment.id)));
   return result;
 }
 

@@ -1,5 +1,5 @@
 <template>
-  <ion-modal :is-open="!!viewedImage" aria-label="Photo en plein écran" @didDismiss="closeImage" @didPresent="reset">
+  <ion-modal :is-open="!!viewedImage" aria-label="Photo de couverture agrandie" @didDismiss="closeImage" @didPresent="reset">
     <div class="viewer" @contextmenu.prevent>
       <div class="tools">
         <ion-button fill="clear" aria-label="Fermer la photo" @click="closeImage"><ion-icon slot="icon-only" :icon="closeOutline" /></ion-button>
@@ -73,11 +73,12 @@ function pointerEnd(event: PointerEvent) { pointers.delete(event.pointerId); anc
 </script>
 
 <style scoped>
-ion-modal { --width: 100%; --height: 100%; --border-radius: 0; --background: #111; }
-.viewer { display: flex; flex-direction: column; height: 100%; background: #111; color: #fff; padding: var(--ion-safe-area-top, 0px) var(--ion-safe-area-right, 0px) var(--ion-safe-area-bottom, 0px) var(--ion-safe-area-left, 0px); }
+ion-modal { --width: calc(100% - 32px); --height: min(82vh, 760px); --max-width: 720px; --border-radius: 24px; --background: var(--mw-surface); --backdrop-opacity: .56; }
+ion-modal::part(backdrop) { backdrop-filter: blur(7px); }
+.viewer { display: flex; flex-direction: column; height: 100%; background: var(--mw-surface); color: var(--mw-text); padding: max(8px, var(--ion-safe-area-top, 0px)) 10px max(10px, var(--ion-safe-area-bottom, 0px)); }
 .tools { display: flex; align-items: center; flex-shrink: 0; padding: 4px; }
-.tools ion-button { --color: #fff; }
+.tools ion-button { --color: var(--mw-text); }
 .tools ion-button:first-child { margin-right: auto; }
-.viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; }
+.viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; border-radius: 16px; background: var(--mw-surface-muted); }
 .viewport img { width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 </style>

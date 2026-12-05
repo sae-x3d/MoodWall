@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, orderBy, query, setDoc, updateDoc, deleteDoc, deleteField, writeBatch, serverTimestamp } from 'firebase/firestore';
 let environment;
 before(async () => {
   environment = await initializeTestEnvironment({
@@ -28,6 +28,26 @@ test('un profil ne peut être créé et lu que par son propriétaire', async () 
   const bob = environment.authenticatedContext('bob').firestore();
   await assertFails(getDoc(doc(bob, 'users/alice')));
   await assertFails(setDoc(doc(bob, 'users/alice'), { username: 'Bob', email: 'bob@example.com', ...dates() }));
+});
+test('les publications masquées sont privées par utilisateur et référencent un post valide', async () => {
+  const db = await post();
+  const hidden = doc(db, 'users/alice/hiddenPosts/p1');
+  await assertSucceeds(setDoc(hidden, { post_id: 'p1', title: 'Titre', cover: '', created_at: serverTimestamp() }));
+  await assertSucceeds(getDoc(hidden));
+  await assertSucceeds(getDocs(query(collection(db, 'users/alice/hiddenPosts'), orderBy('created_at', 'desc'))));
+  const bob = environment.authenticatedContext('bob').firestore();
+  await assertFails(getDoc(doc(bob, 'users/alice/hiddenPosts/p1')));
+  await assertFails(getDocs(query(collection(bob, 'users/alice/hiddenPosts'))));
+  await assertFails(setDoc(doc(bob, 'users/alice/hiddenPosts/p2'), {
+    post_id: 'p2', title: 'Titre', cover: '', created_at: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(db, 'users/alice/hiddenPosts/absent'), {
+    post_id: 'absent', title: 'Titre', cover: '', created_at: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(db, 'users/alice/hiddenPosts/p2'), {
+    post_id: 'p1', title: 'Titre', cover: '', created_at: serverTimestamp(),
+  }));
+  await assertSucceeds(deleteDoc(hidden));
 });
 test('un e-mail falsifié ou un hash de mot de passe sont refusés', async () => {
   const db = userDb();

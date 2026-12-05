@@ -1,5 +1,7 @@
 <template>
-  <ion-card class="post" :class="{ 'post-row': !detail, 'has-cover': !!post.cover }" :data-mood="post.mood" @click="openPost">
+  <ion-card class="post" :class="{ 'post-row': !detail, 'has-cover': !!post.cover, 'supports-long-press': longPressActions }" :data-mood="post.mood"
+    @pointerdown="startHold" @pointermove="moveHold" @pointerup="endHold" @pointercancel="endHold" @contextmenu="preventContextMenu"
+    @click.capture="suppressLongPressClick" @click="openPost">
     <router-link v-if="post.cover && !detail" :to="url" class="instant-hero" :aria-label="post.title || 'Lire la publication'">
       <img :src="post.cover" alt="" loading="lazy" draggable="false" @contextmenu.prevent />
       <span v-if="post.mood" class="hero-mood">{{ post.mood }}</span>
@@ -22,7 +24,7 @@
           </div>
           <TaggedPeople v-if="!bodyMentions.length" :people="post.taggedPeople" />
         </div>
-        <ion-button fill="clear" class="more" @click="openMenu" aria-label="Options de la publication">
+        <ion-button v-if="!longPressActions" fill="clear" class="more" @click="openMenu" aria-label="Options de la publication">
           <ion-icon slot="icon-only" :icon="ellipsisHorizontal" />
         </ion-button>
       </div>
@@ -51,14 +53,38 @@
       </div>
     </ion-card-content>
   </ion-card>
+  <ion-modal v-if="longPressActions" :is-open="selectionOpen" aria-label="Actions de la publication sélectionnée" @didDismiss="selectionOpen = false">
+    <div class="selection-overlay" @click.self="selectionOpen = false">
+      <section class="selection-panel" aria-label="Publication sélectionnée">
+        <button type="button" class="selection-close" aria-label="Fermer le menu" @click="selectionOpen = false">
+          <ion-icon :icon="closeOutline" aria-hidden="true" />
+        </button>
+        <img v-if="post.cover" class="selection-cover" :src="post.cover" alt="" />
+        <div class="selection-copy">
+          <span class="selection-author">{{ post.auteur || 'Membre' }} · {{ formatRelative(post.created_at) }}</span>
+          <b>{{ post.title || 'Publication' }}</b>
+          <span v-if="post.content" class="selection-excerpt">{{ post.content }}</span>
+        </div>
+        <div class="selection-actions" aria-label="Actions">
+          <button type="button" @click="selectionOpen = false; void sharePost()"><ion-icon :icon="shareSocialOutline" /><span>Partager</span></button>
+          <button type="button" @click="selectionOpen = false; saveBookmark()"><ion-icon :icon="saved ? bookmark : bookmarkOutline" /><span>{{ saved ? 'Retirer des favoris' : 'Enregistrer' }}</span></button>
+          <button type="button" @click="changeHiddenState"><ion-icon :icon="eyeOffOutline" /><span>{{ hiddenIds.has(post.id) ? 'Réafficher' : 'Masquer' }}</span></button>
+          <template v-if="modifiable">
+            <button type="button" @click="selectionOpen = false; void router.push(url + '/modifier')"><ion-icon :icon="createOutline" /><span>Modifier</span></button>
+            <button type="button" class="destructive" @click="selectionOpen = false; void remove()"><ion-icon :icon="trashOutline" /><span>Supprimer</span></button>
+          </template>
+        </div>
+      </section>
+    </div>
+  </ion-modal>
 </template>
 
 <script setup lang="ts">
 import { Clipboard } from '@capacitor/clipboard';
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { actionSheetController, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonButton, IonIcon, IonNote } from '@ionic/vue';
-import { bookmark, bookmarkOutline, chatbubbleOutline, ellipsisHorizontal, heart as heartIcon, heartOutline } from 'ionicons/icons';
+import { actionSheetController, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonButton, IonIcon, IonNote, IonModal } from '@ionic/vue';
+import { bookmark, bookmarkOutline, chatbubbleOutline, ellipsisHorizontal, heart as heartIcon, heartOutline, shareSocialOutline, eyeOffOutline, createOutline, trashOutline, closeOutline } from 'ionicons/icons';
 import { viewedImage } from '../composables/useImageViewer';
 import TaggedPeople from './TaggedPeople.vue';
 import CommentText from './CommentText.vue';
@@ -71,14 +97,17 @@ import type { Entree } from '../types/moodwall';
 import { useAction } from '../composables/useAction';
 import { useHiddenPostActions } from '../composables/useHiddenPostActions';
 import { useLocalAccount } from '../composables/useLocalAccount';
+import { useHiddenPosts } from '../composables/useHiddenPosts';
 import { useFeedback } from '../composables/useFeedback';
+import { cancelOperation, completeOperation, startOperation } from '../composables/useOperationStatus';
 import { formatDateTime, formatModification, formatRelative } from '../utils/format';
 
-const props = defineProps<{ post: Entree; hearts: Entree[]; count: number; detail?: boolean; previewOnly?: boolean }>();
+const props = withDefaults(defineProps<{ post: Entree; hearts: Entree[]; count: number; detail?: boolean; previewOnly?: boolean; longPressActions?: boolean }>(), { longPressActions: false });
 const router = useRouter();
 const { busy, run } = useAction();
 const { toast, confirmer } = useFeedback();
-const { bookmarks, toggleBookmark, persistent, hiddenIds } = useLocalAccount();
+const { bookmarks, toggleBookmark, persistent } = useLocalAccount();
+const { hiddenIds } = useHiddenPosts();
 const { hideWithConfirmation, restoreHidden } = useHiddenPostActions();
 const bodyMentions = computed(() => activeMentions(props.post.content || '', props.post.taggedPeople || []));
 const url = computed(() => '/publication/' + props.post.id);
@@ -87,6 +116,42 @@ const mine = computed(() => props.hearts.find(h => h.user_id === auth.currentUse
 const saved = computed(() => bookmarks.value.includes(props.post.id));
 const modifiable = computed(() => props.post.user_id === auth.currentUser?.uid);
 const modifie = computed(() => formatModification(props.post.created_at, props.post.updated_at));
+const selectionOpen = ref(false);
+let holdTimer: ReturnType<typeof setTimeout> | undefined, holdPointer: number | undefined, holdStart = { x: 0, y: 0 }, suppressClick = false;
+let suppressTimer: ReturnType<typeof setTimeout> | undefined;
+
+function cancelHold() {
+  clearTimeout(holdTimer); holdTimer = undefined; holdPointer = undefined;
+}
+function startHold(event: PointerEvent) {
+  if (!props.longPressActions || (event.pointerType === 'mouse' && event.button !== 0)
+    || (event.target instanceof Element && event.target.closest('button, ion-button'))) return;
+  cancelHold(); holdPointer = event.pointerId; holdStart = { x: event.clientX, y: event.clientY };
+  holdTimer = setTimeout(() => {
+    selectionOpen.value = true; suppressClick = true; holdTimer = undefined;
+    clearTimeout(suppressTimer);
+    suppressTimer = setTimeout(() => { suppressClick = false; }, 900);
+  }, 500);
+}
+function moveHold(event: PointerEvent) {
+  if (event.pointerId === holdPointer && Math.hypot(event.clientX - holdStart.x, event.clientY - holdStart.y) > 12) cancelHold();
+}
+function endHold(event: PointerEvent) {
+  if (event.pointerId === holdPointer) cancelHold();
+}
+function suppressLongPressClick(event: MouseEvent) {
+  if (!suppressClick) return;
+  suppressClick = false; clearTimeout(suppressTimer); event.preventDefault(); event.stopPropagation();
+}
+function preventContextMenu(event: Event) { if (props.longPressActions) event.preventDefault(); }
+async function changeHiddenState() {
+  const uid = auth.currentUser?.uid, shouldHide = !hiddenIds.value.has(props.post.id);
+  selectionOpen.value = false;
+  if (uid !== auth.currentUser?.uid) return;
+  if (shouldHide) await hideWithConfirmation(props.post);
+  else await restoreHidden(props.post.id);
+}
+onBeforeUnmount(() => { cancelHold(); clearTimeout(suppressTimer); });
 
 function openPost(event: MouseEvent) {
   if (props.detail) return;
@@ -119,8 +184,14 @@ async function remove() {
 }
 async function sharePost() {
   const text = [props.post.title, props.post.content, ...(props.post.hashtags || []).map(tag => '#' + tag)].filter(Boolean).join('\n\n');
-  try { await Clipboard.write({ string: text }); await toast('Texte copiée. Tu peux la partager.', 'success'); }
-  catch { await toast('Impossible de copier la publication.', 'danger'); }
+  startOperation('Copie du texte…');
+  try {
+    await Clipboard.write({ string: text });
+    await completeOperation('Texte copié.');
+  } catch {
+    cancelOperation();
+    await toast('Impossible de copier la publication.', 'danger');
+  }
 }
 async function openMenu() {
   const uid = auth.currentUser?.uid;
@@ -153,6 +224,7 @@ async function openMenu() {
 <style scoped>
 .post { margin: 0 0 16px; border: var(--mw-card-border); border-radius: 26px; background: var(--mw-surface); box-shadow: none; overflow: hidden; }
 .post-row { cursor: pointer; }
+.post-row.supports-long-press { touch-action: pan-y; }
 .post-row:not(.has-cover) { background: var(--mw-primary-soft); }
 .post-row:not(.has-cover)[data-mood="Calme"] { background: color-mix(in srgb, var(--mw-surface) 85%, var(--ion-color-success)); }
 .post-row:not(.has-cover)[data-mood="Joie"] { background: color-mix(in srgb, var(--mw-surface) 88%, var(--ion-color-warning)); }
@@ -183,4 +255,20 @@ ion-card-title a { color: var(--mw-text); text-decoration: none; }
 .actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .actions ion-button { --padding-start: 6px; --padding-end: 6px; margin: 0; }
 .actions .bookmark { margin-left: auto; }
+ion-modal { --width: 100%; --height: 100%; --background: transparent; --backdrop-opacity: .64; }
+ion-modal::part(backdrop) { backdrop-filter: blur(20px); }
+.selection-overlay { display: grid; align-content: center; justify-items: center; width: 100%; height: 100%; padding: 24px 18px; }
+.selection-panel { position: relative; width: min(100%, 440px); overflow: hidden; border: 1px solid var(--mw-border); border-radius: 24px; background: var(--mw-surface); color: var(--mw-text); box-shadow: 0 18px 56px rgb(0 0 0 / 28%); animation: selection-enter 180ms ease-out; }
+.selection-close { position: absolute; z-index: 1; top: 10px; right: 10px; display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 50%; background: rgb(20 16 28 / 62%); color: #fff; font-size: 20px; cursor: pointer; }
+.selection-cover { display: block; width: 100%; max-height: 34vh; aspect-ratio: 4 / 3; object-fit: cover; background: var(--mw-surface-muted); }
+.selection-copy { display: grid; gap: 7px; padding: 18px 18px 14px; }
+.selection-author { color: var(--mw-text-muted); font-size: .75rem; }
+.selection-copy b { font-size: 1.15rem; line-height: 1.3; overflow-wrap: anywhere; }
+.selection-excerpt { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; color: var(--mw-text-muted); font-size: .85rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.selection-actions { display: grid; padding: 4px 12px 12px; }
+.selection-actions button { display: flex; align-items: center; gap: 13px; min-height: 48px; padding: 0 8px; border: 0; border-top: 1px solid var(--mw-border); background: transparent; color: var(--mw-text); text-align: left; font: inherit; font-size: .9rem; cursor: pointer; }
+.selection-actions ion-icon { flex-shrink: 0; color: var(--mw-primary-strong); font-size: 19px; }
+.selection-actions .destructive, .selection-actions .destructive ion-icon { color: var(--mw-danger); }
+@keyframes selection-enter { from { opacity: 0; transform: scale(.96) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .selection-panel { animation: none; } }
 </style>

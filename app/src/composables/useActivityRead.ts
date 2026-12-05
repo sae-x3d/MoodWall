@@ -11,7 +11,7 @@ type ReadState = {
 };
 const empty = (): ReadState => ({ activityReadAt: 0, readActivities: [], hiddenActivities: [], readGroups: {}, hiddenGroups: {}, updatedAt: 0 });
 const state = ref<ReadState>(empty()), ready = ref(false);
-let currentKey = '', generation = 0, saving = Promise.resolve();
+let currentKey = '', lastUid = '', generation = 0, saving = Promise.resolve();
 const strings = (value: unknown): string[] => Array.isArray(value) ? value.filter(item => typeof item === 'string') : [];
 function throughMap(value: unknown): Record<string, Through> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
@@ -38,6 +38,8 @@ function merge(a: ReadState, b: ReadState): ReadState {
 }
 watch(() => utilisateurConnecte.value?.uid, async uid => {
   const session = ++generation;
+  const changedAccount = !!uid && !!lastUid && uid !== lastUid;
+  if (uid) lastUid = uid;
   ready.value = false; currentKey = ''; state.value = empty();
   if (!uid) return;
   const key = 'moodwall:activity:' + uid;
@@ -53,7 +55,9 @@ watch(() => utilisateurConnecte.value?.uid, async uid => {
     } catch { /* La copie Web reste disponible. */ }
   }
   if (session !== generation) return;
-  state.value = merge(stored, legacy); currentKey = key; ready.value = true; persist();
+  state.value = merge(stored, legacy); currentKey = key; ready.value = true;
+  if (changedAccount) markAllActivityRead(Date.now());
+  else persist();
 }, { immediate: true, flush: 'sync' });
 function persist() {
   if (!currentKey || !ready.value) return;
@@ -61,6 +65,11 @@ function persist() {
   const key = currentKey, value = JSON.stringify(state.value);
   try { localStorage.setItem(key, value); } catch { /* Copie native conservée. */ }
   if (Capacitor.isNativePlatform()) saving = saving.then(() => Preferences.set({ key, value })).catch(() => {});
+}
+function markAllActivityRead(time: number) {
+  if (!ready.value) return;
+  state.value.activityReadAt = Math.max(state.value.activityReadAt, time);
+  state.value.readActivities = []; state.value.readGroups = {}; persist();
 }
 function covers(event: ActivityEvent, through?: Through) {
   return !!through && (event.time < through.time || (event.time === through.time && through.ids.includes(event.id)));
@@ -93,10 +102,6 @@ export function useActivityRead() {
       if (!ready.value) return;
       state.value.readGroups[item.id] = watermark(item, state.value.readGroups[item.id]); persist();
     },
-    markAllActivityRead(time: number) {
-      if (!ready.value) return;
-      state.value.activityReadAt = Math.max(state.value.activityReadAt, time);
-      state.value.readActivities = []; state.value.readGroups = {}; persist();
-    },
+    markAllActivityRead,
   };
 }

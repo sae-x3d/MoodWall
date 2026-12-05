@@ -88,7 +88,15 @@ export async function enregistrerMotDePasse(ancien: string, nouveau: string, con
   if (hasPassword) {
     if (!ancien) throw new Error('Renseigne ton mot de passe actuel.');
     if (ancien === nouveau) throw new Error('Choisis un mot de passe différent de l’ancien.');
-    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, ancien));
+    try {
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, ancien));
+    } catch (error) {
+      const code = (error as { code?: string })?.code;
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
+        throw new Error('L’ancien mot de passe ne correspond pas.');
+      }
+      throw error;
+    }
   } else {
     if (!user.providerData.some(provider => provider.providerId === 'google.com')) {
       throw new Error('Ce mode de connexion ne permet pas encore d’ajouter un mot de passe.');

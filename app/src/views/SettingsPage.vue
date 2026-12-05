@@ -37,7 +37,7 @@ async function logout() {
   confirmingLogout = true;
   try {
     if (!(await confirmer('Tu pourras retrouver ton espace en te reconnectant.', 'Se déconnecter ?', 'Se déconnecter'))) return;
-    await run(async () => { await deconnexion(); await router.replace('/login'); });
+    await run(async () => { await deconnexion(); await router.replace('/login'); }, undefined, false);
   } finally { confirmingLogout = false; }
 }
 </script>
